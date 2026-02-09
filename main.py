@@ -33,7 +33,7 @@ def setup_logging():
     ch = logging.StreamHandler()
     ch.setLevel(logging.INFO)
     ch.setFormatter(console_formatter)
-    
+    # 
     logger.addHandler(fh)
     logger.addHandler(ch)
     return logger
@@ -41,7 +41,7 @@ def setup_logging():
 # Configuration
 TEST_FILES_DIR = "test-files"
 RESULTS_DIR = "results"
-CONCURRENCY_LIMIT = 5 # Parallel pages processing
+CONCURRENCY_LIMIT = 1 # Parallel pages processing
 
 # Make results dir before logging starts
 if not os.path.exists(RESULTS_DIR):

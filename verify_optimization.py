@@ -58,15 +58,15 @@ class TestPrecisionOptimization(unittest.TestCase):
         print("✅ Audit Logic (Failure Case) Passed")
 
     def test_image_process(self):
-        """Verify default DPI is 600 and sharpening runs."""
+        """Verify default DPI is 400 and sharpening runs."""
         # We can't easily check internal DPI without running it on a file, 
         # but we can check if the function accepts the argument and runs.
         # Check signature or default arg (static check easier here or just trust code)
         import inspect
         sig = inspect.signature(pdf_to_images)
         default_dpi = sig.parameters['dpi'].default
-        self.assertEqual(default_dpi, 600)
-        print("✅ Default DPI is 600")
+        self.assertEqual(default_dpi, 400)
+        print("✅ Default DPI is 400")
 
 if __name__ == '__main__':
     unittest.main()

@@ -3,7 +3,7 @@ from PIL import Image, ImageOps, ImageEnhance, ImageFilter
 import os
 import pathlib
 
-def pdf_to_images(pdf_path, output_dir, dpi=600):
+def pdf_to_images(pdf_path, output_dir, dpi=300):
     """
     Converts each page of a PDF into a high-resolution image.
     """

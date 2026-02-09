@@ -65,23 +65,29 @@ class LocalLMClient:
         self.model_name = MODEL_NAME_LOCAL
 
     @retry_with_backoff(max_retries=5)
-    async def extract_page_data(self, image_path, prev_pending=None):
+    async def extract_page_data(self, image_path, prev_pending=None, prev_tail=None):
+        """
+        Extracts JSON data from a single page image using local LM Studio.
+        """
         try:
-            return await self._call_local_lm(image_path, prev_pending)
+            return await self._call_local_lm(image_path, prev_pending, prev_tail)
         except Exception as e:
             logger.warning(f"Error during local extraction: {str(e)}. Retrying.")
-            return await self._call_local_lm(image_path, prev_pending)
+            return await self._call_local_lm(image_path, prev_pending, prev_tail)
 
-    async def _call_local_lm(self, image_path, prev_pending=None):
+    async def _call_local_lm(self, image_path, prev_pending=None, prev_tail=None):
         base64_image = encode_image_to_base64(image_path)
-        pending_context = f"La página anterior dejó un movimiento incompleto: {json.dumps(prev_pending)}. Úsalo para completar el primer movimiento de esta página." if prev_pending else ""
+        pending_context = f"La página anterior dejó un movimiento incompleto: {json.dumps(prev_pending)}." if prev_pending else ""
+        tail_context = f"Residuos de texto/fragmentos del final de la página anterior: '{prev_tail}'." if prev_tail else ""
         
         system_instr = f"""Eres un auditor financiero experto en visión por computadora. Tu tarea es extraer con precisión absoluta los movimientos bancarios de la imagen adjunta.
 **REGLAS DE ORO:**
 1. **Doble Verificación:** Revisa cada carácter numérico dos veces para evitar confusiones entre '6' y '8', o '5' y '6'.
-2. **Contexto de Continuidad:** {pending_context} Si el último movimiento de la página anterior quedó incompleto, utiliza los primeros datos de esta página para completarlo.
-3. **Formato Numérico:** Los montos en RETIROS y DEPOSITOS deben ser números flotantes sin comas ni símbolos monetarios.
-4. **Respuesta Estricta:** Devuelve únicamente un objeto JSON que valide con el esquema Pydantic definido. No incluyas texto explicativo.
+2. **Contexto de Continuidad:** {pending_context} {tail_context} Si el último movimiento de la página anterior quedó incompleto, utiliza los primeros datos de esta página para completarlo. Prioridad absoluta a la fusión.
+3. **Captura de Huérfanos:** Si una fila tiene fecha o concepto pero carece de monto al final de la página, agrégala al JSON con montos en 0.0 y marca is_last_transaction_incomplete: true.
+4. **Análisis de Residuos:** Transcribe cualquier texto detectado entre el final de la tabla y el pie de página en el campo raw_tail_text.
+5. **Formato Numérico:** Los montos en RETIROS y DEPOSITOS deben ser números flotantes sin comas ni símbolos monetarios.
+6. **Respuesta Estricta:** Devuelve únicamente un objeto JSON que valide con el esquema Pydantic definido. No incluyas texto explicativo.
 
 Esquema JSON Requerido:
 {json.dumps(PageExtraction.model_json_schema(), indent=2)}
@@ -118,23 +124,26 @@ class GeminiAPIClient:
         self.model_name = MODEL_NAME_API
 
     @retry_with_backoff(max_retries=5)
-    async def extract_page_data(self, image_path, prev_pending=None):
+    async def extract_page_data(self, image_path, prev_pending=None, prev_tail=None):
         try:
-            return await self._call_api(image_path, prev_pending)
+            return await self._call_api(image_path, prev_pending, prev_tail)
         except Exception as e:
             logger.warning(f"Error during API extraction: {str(e)}. Retrying.")
-            return await self._call_api(image_path, prev_pending)
+            return await self._call_api(image_path, prev_pending, prev_tail)
 
-    async def _call_api(self, image_path, prev_pending=None):
+    async def _call_api(self, image_path, prev_pending=None, prev_tail=None):
         file_ref = self.client.files.upload(file=image_path)
-        pending_context = f"La página anterior dejó un movimiento incompleto: {json.dumps(prev_pending)}. Úsalo para completar el primer movimiento de esta página." if prev_pending else ""
+        pending_context = f"La página anterior dejó un movimiento incompleto: {json.dumps(prev_pending)}." if prev_pending else ""
+        tail_context = f"Residuos de texto/fragmentos del final de la página anterior: '{prev_tail}'." if prev_tail else ""
         
         system_instr = f"""Eres un auditor financiero experto en visión por computadora. Tu tarea es extraer con precisión absoluta los movimientos bancarios de la imagen adjunta.
 **REGLAS DE ORO:**
 1. **Doble Verificación:** Revisa cada carácter numérico dos veces para evitar confusiones entre '6' y '8', o '5' y '6'.
-2. **Contexto de Continuidad:** {pending_context} Si el último movimiento de la página anterior quedó incompleto, utiliza los primeros datos de esta página para completarlo.
-3. **Formato Numérico:** Los montos en RETIROS y DEPOSITOS deben ser números flotantes sin comas ni símbolos monetarios.
-4. **Respuesta Estricta:** Devuelve únicamente un objeto JSON que valide con el esquema Pydantic definido. No incluyas texto explicativo.
+2. **Contexto de Continuidad:** {pending_context} {tail_context} Si el último movimiento de la página anterior quedó incompleto, utiliza los primeros datos de esta página para completarlo. Prioridad absoluta a la fusión.
+3. **Captura de Huérfanos:** Si una fila tiene fecha o concepto pero carece de monto al final de la página, agrégala al JSON con montos en 0.0 y marca is_last_transaction_incomplete: true.
+4. **Análisis de Residuos:** Transcribe cualquier texto detectado entre el final de la tabla y el pie de página en el campo raw_tail_text.
+5. **Formato Numérico:** Los montos en RETIROS y DEPOSITOS deben ser números flotantes sin comas ni símbolos monetarios.
+6. **Respuesta Estricta:** Devuelve únicamente un objeto JSON que valide con el esquema Pydantic definido. No incluyas texto explicativo.
 """
         prompt_text = "Extrae todos los movimientos bancarios, con sus datos exactos y sus metadatos, que están en esta página en español siguiendo el esquema JSON proporcionado."
 

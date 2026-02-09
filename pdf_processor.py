@@ -28,20 +28,30 @@ def pdf_to_images(pdf_path, output_dir, dpi=600):
 
 def optimize_image(image_path):
     """
-    Applies grayscale conversion and contrast enhancement for better OCR.
+    Applies grayscale, cropping, and contrast enhancement for better OCR.
     """
     with Image.open(image_path) as img:
-        # Step 1: Grayscale
-        img_gray = ImageOps.grayscale(img)
+        # Step 1: Safety Crop (Márgenes 5%, Footer 10%)
+        width, height = img.size
+        # Crop: left, top, right, bottom
+        left = width * 0.05
+        top = 0 # Keep header for context
+        right = width * 0.95
+        bottom = height * 0.90 # Remove footer noise
         
-        # Step 2: Sharpening
+        img_cropped = img.crop((left, top, right, bottom))
+        
+        # Step 2: Grayscale
+        img_gray = ImageOps.grayscale(img_cropped)
+        
+        # Step 3: Sharpening
         img_sharpened = img_gray.filter(ImageFilter.SHARPEN)
 
-        # Step 3: Increase Contrast
+        # Step 4: Increase Contrast
         enhancer = ImageEnhance.Contrast(img_sharpened)
         img_high_contrast = enhancer.enhance(2.0)
         
-        # Save back to the same path or a modified path
+        # Save back to the same path
         img_high_contrast.save(image_path, "PNG")
         
     return image_path

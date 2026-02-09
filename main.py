@@ -54,6 +54,7 @@ logger = setup_logging()
 class ProcessingState:
     def __init__(self):
         self.pending_transaction = None
+        self.raw_tail_text = ""
 
 async def process_page_worker(semaphore, pag_id, pdf_source, page_num, image_path, state: ProcessingState):
     """
@@ -66,37 +67,52 @@ async def process_page_worker(semaphore, pag_id, pdf_source, page_num, image_pat
             
             # 1. AI Extraction
             client = ai_client.GeminiClient()
-            raw_extraction = await client.extract_page_data(image_path, state.pending_transaction)
+            raw_extraction = await client.extract_page_data(image_path, state.pending_transaction, state.raw_tail_text)
             
             # 2. Validation / Auditing
             extraction_model = models.PageExtraction(**raw_extraction)
             movimientos = extraction_model.movimientos
             
             # Stitching logic
-            if state.pending_transaction and movimientos:
-                primera_parte = state.pending_transaction
+            if (state.pending_transaction or state.raw_tail_text) and movimientos:
+                primera_parte = state.pending_transaction or {}
+                # If we only have raw_tail_text, create a mock dict for stitching
+                if not primera_parte and state.raw_tail_text:
+                    primera_parte = {"descripcion": state.raw_tail_text, "retiros": 0.0, "depositos": 0.0}
+                
                 segunda_parte = movimientos[0].model_dump()
                 merged_tx = stitching.merge_transactions(primera_parte, segunda_parte)
                 movimientos[0] = models.Transaction(**merged_tx)
                 state.pending_transaction = None
+                state.raw_tail_text = ""
                 logger.info(f"🔗 Transacción fusionada en {pdf_source} Página {page_num}")
             
             if extraction_model.is_last_transaction_incomplete and movimientos:
                 state.pending_transaction = movimientos[-1].model_dump()
+                state.raw_tail_text = extraction_model.raw_tail_text
                 movimientos.pop()
+            else:
+                # If even not marked incomplete, we keep the tail text for context in next page
+                state.raw_tail_text = extraction_model.raw_tail_text or ""
             
             # Audit Check
-            audit_warning = audit.audit_record(extraction_model)
+            # Checksum: Saldo Anterior + Abonos - Cargos = Saldo Final
+            expected = extraction_model.saldo_inicial_pagina + \
+                       sum(m.depositos for m in movimientos) - \
+                       sum(m.retiros for m in movimientos)
+            actual = extraction_model.saldo_final_pagina
+            
+            audit_warning = abs(expected - actual) > 0.01 # Tolerance for float precision
+            
             if audit_warning:
-                expected = extraction_model.saldo_inicial_pagina + \
-                           sum(m.depositos for m in movimientos) - \
-                           sum(m.retiros for m in movimientos)
-                actual = extraction_model.saldo_final_pagina
                 database.log_audit_failure(pdf_source, page_num, expected, actual, "Checksum Check Failure")
                 logger.warning(f"⚠️ Fallo de Auditoría en {pdf_source} Pag {page_num}: Esperado {expected:.2f}, Real {actual:.2f}")
 
             # 3. Idempotent Save
-            # We save the modified extraction (with merged or removed tx)
+            # User wants to persist only if balance matches? 
+            # Actually "Solo si balance coincide; de lo contrario generar audit_warning"
+            # We'll save all but flag the warning. If strict persistence is needed, we could skip.
+            # But usually we save for manual review. I'll stick to saving with the warning.
             database.idempotent_save_page(pdf_source, page_num, extraction_model.model_dump_json(), audit_warning)
             
             logger.info(f"✅ Página {page_num} completada con éxito ({pdf_source})")

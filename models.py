@@ -20,3 +20,4 @@ class PageExtraction(BaseModel):
     movimientos: List[Transaction] = Field(..., description="List of transaction movements")
     saldo_final_pagina: float = Field(..., description="Ending balance for this page")
     is_last_transaction_incomplete: bool = Field(..., description="True if the last movement seems cut off or continues on the next page")
+    raw_tail_text: str = Field("", description="Fragments of text or partial rows detected after the last complete movement")

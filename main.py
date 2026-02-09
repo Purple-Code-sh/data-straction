@@ -2,6 +2,7 @@ import asyncio
 import os
 import sqlite3
 import logging
+import time
 import database
 import pdf_processor
 import ai_client
@@ -107,6 +108,7 @@ async def process_page_worker(semaphore, pag_id, pdf_source, page_num, image_pat
             return False
 
 async def main():
+    start_time = time.time()
     # Initialize Directories and DB
     if not os.path.exists(RESULTS_DIR):
         os.makedirs(RESULTS_DIR)
@@ -182,10 +184,20 @@ async def main():
     conn.close()
     
     if all_data:
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        report_path = os.path.join(RESULTS_DIR, f"final_report_{timestamp}.xlsx")
-        exporter.generate_report(all_data, report_path)
-        logger.info(f"🚀 Execution Finished! Report saved to: {report_path}")
+        # Group data by pdf_source to generate separate reports
+        pdf_reports = {}
+        for row in all_data:
+            pdf_source = row[0]
+            if pdf_source not in pdf_reports:
+                pdf_reports[pdf_source] = []
+            pdf_reports[pdf_source].append(row)
+        
+        for pdf_name, data in pdf_reports.items():
+            # Prefix "result_" followed by original name
+            report_filename = f"result_{pdf_name.replace('.pdf', '')}.xlsx"
+            report_path = os.path.join(RESULTS_DIR, report_filename)
+            exporter.generate_report(data, report_path)
+            logger.info(f"🚀 Reporte guardado: {report_path}")
         
     # AUDIT SUMMARY
     conn = sqlite3.connect(database.DB_PATH)
@@ -200,6 +212,10 @@ async def main():
             logger.warning(f"  - {f[0]} Pag {f[1]}: {f[2]}")
     else:
         logger.info("✅ No audit failures detected in this run.")
+
+    end_time = time.time()
+    total_duration = end_time - start_time
+    logger.info(f"⏱️ Proceso completo finalizado en {total_duration:.2f} segundos.")
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -89,7 +89,11 @@ class LocalLMClient:
 4. **Vigilancia Extrema de Final de Página:** Revisa meticulosamente hasta el último píxel del borde inferior. NUNCA ignores una fila porque esté cerca del final o parezca "pegada" al pie de página. Si una fila parece cortada, cárgala como incompleta.
 5. **Integridad Numérica (OCR):** Sé extremadamente cuidadoso con dígitos similares. Realiza una doble verificación visual para NO confundir:
     - **2 vs 7**: Revisa la base del número (el 2 tiene base plana, el 7 es angulado).
-    - **1 vs 9**: Comprueba si hay un bucle superior (el 9 lo tiene, el 1 es una línea).
+    - **1 vs 7**: Comprueba si el número tiene una base recta o si tiene una inclinacion (el 7 esta inclinado y no tiene base recta, el 1 es una línea recta y puede tener base recta o no).
+    - **0 vs 6**: Revisa si el número está cerrado (el 0 lo tiene, el 6 está abierto).
+    - **8 vs 6**: Revisa si el número tiene dos bucles (el 8 los tiene, el 6 tiene uno y su parte superior esta abierta).
+    - **3 vs 8**: Revisa si el número está cerrado (el 8 lo tiene, el 3 no tiene bucles y esta abierto).
+    - **4 vs 9**: Comprueba si el número tiene un bucle superior (el 9 lo tiene, el 4 tiene angulos y base recta).
 6. **Contexto de Continuidad:** {pending_context} {tail_context} Si hay un movimiento pendiente, prioriza su compleción.
 
 **FORMATO:**
@@ -152,7 +156,11 @@ class GeminiAPIClient:
 4. **Vigilancia Extrema de Final de Página:** Revisa meticulosamente hasta el último píxel del borde inferior. NUNCA ignores una fila porque esté cerca del final o parezca "pegada" al pie de página. Si una fila parece cortada, cárgala como incompleta.
 5. **Integridad Numérica (OCR):** Sé extremadamente cuidadoso con dígitos similares. Realiza una doble verificación visual para NO confundir:
     - **2 vs 7**: Revisa la base del número (el 2 tiene base plana, el 7 es angulado).
-    - **1 vs 9**: Comprueba si hay un bucle superior (el 9 lo tiene, el 1 es una línea).
+    - **1 vs 7**: Comprueba si el número tiene una base recta o si tiene una inclinacion (el 7 esta inclinado y no tiene base recta, el 1 es una línea recta y puede tener base recta o no).
+    - **0 vs 6**: Revisa si el número está cerrado (el 0 lo tiene, el 6 está abierto).
+    - **8 vs 6**: Revisa si el número tiene dos bucles (el 8 los tiene, el 6 tiene uno y su parte superior esta abierta).
+    - **3 vs 8**: Revisa si el número está cerrado (el 8 lo tiene, el 3 no tiene bucles y esta abierto).
+    - **4 vs 9**: Comprueba si el número tiene un bucle superior (el 9 lo tiene, el 4 tiene angulos y base recta).
 6. **Contexto de Continuidad:** {pending_context} {tail_context} Si hay un movimiento pendiente, prioriza su compleción.
 
 **FORMATO:**

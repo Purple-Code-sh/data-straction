@@ -31,12 +31,12 @@ def optimize_image(image_path):
     Applies grayscale, cropping, and contrast enhancement for better OCR.
     """
     with Image.open(image_path) as img:
-        # Step 1: Safety Crop (Márgenes 2%, Footer 2%)
+        # Step 1: Safety Crop (Márgenes 0%, Footer 2%)
         width, height = img.size
         # Crop: left, top, right, bottom
-        left = width * 0.02
+        left = 0
         top = 0 # Keep header for context
-        right = width * 0.98
+        right = width
         bottom = height * 0.98 # Much more visibility at the bottom
         
         img_cropped = img.crop((left, top, right, bottom))

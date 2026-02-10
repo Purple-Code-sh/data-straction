@@ -87,7 +87,10 @@ class LocalLMClient:
 2. **Prohibición de Resúmenes:** IGNORA Y NO EXTRAIGAS montos correspondientes a "Saldo Anterior", "Resumen de Cuenta", "Total de Abonos", "Total de Cargos" o cualquier otra cifra informativa que no sea un movimiento detallado.
 3. **Identificación de Columnas:** Antes de extraer, localiza visualmente las cabeceras 'RETIROS/CARGOS' y 'DEPOSITOS/ABONOS'. Asegura que cada monto se asigne a la columna correcta siguiendo estrictamente la alineación vertical.
 4. **Vigilancia Extrema de Final de Página:** Revisa meticulosamente hasta el último píxel del borde inferior. NUNCA ignores una fila porque esté cerca del final o parezca "pegada" al pie de página. Si una fila parece cortada, cárgala como incompleta.
-5. **Contexto de Continuidad:** {pending_context} {tail_context} Si hay un movimiento pendiente, prioriza su compleción.
+5. **Integridad Numérica (OCR):** Sé extremadamente cuidadoso con dígitos similares. Realiza una doble verificación visual para NO confundir:
+    - **2 vs 7**: Revisa la base del número (el 2 tiene base plana, el 7 es angulado).
+    - **1 vs 9**: Comprueba si hay un bucle superior (el 9 lo tiene, el 1 es una línea).
+6. **Contexto de Continuidad:** {pending_context} {tail_context} Si hay un movimiento pendiente, prioriza su compleción.
 
 **FORMATO:**
 - Devuelve exclusivamente un objeto JSON válido según el esquema.
@@ -147,7 +150,10 @@ class GeminiAPIClient:
 2. **Prohibición de Resúmenes:** IGNORA Y NO EXTRAIGAS montos correspondientes a "Saldo Anterior", "Resumen de Cuenta", "Total de Abonos", "Total de Cargos" o cualquier otra cifra informativa que no sea un movimiento detallado.
 3. **Identificación de Columnas:** Antes de extraer, localiza visualmente las cabeceras 'RETIROS/CARGOS' y 'DEPOSITOS/ABONOS'. Asegura que cada monto se asigne a la columna correcta siguiendo estrictamente la alineación vertical.
 4. **Vigilancia Extrema de Final de Página:** Revisa meticulosamente hasta el último píxel del borde inferior. NUNCA ignores una fila porque esté cerca del final o parezca "pegada" al pie de página. Si una fila parece cortada, cárgala como incompleta.
-5. **Contexto de Continuidad:** {pending_context} {tail_context} Si hay un movimiento pendiente, prioriza su compleción.
+5. **Integridad Numérica (OCR):** Sé extremadamente cuidadoso con dígitos similares. Realiza una doble verificación visual para NO confundir:
+    - **2 vs 7**: Revisa la base del número (el 2 tiene base plana, el 7 es angulado).
+    - **1 vs 9**: Comprueba si hay un bucle superior (el 9 lo tiene, el 1 es una línea).
+6. **Contexto de Continuidad:** {pending_context} {tail_context} Si hay un movimiento pendiente, prioriza su compleción.
 
 **FORMATO:**
 - Devuelve exclusivamente un objeto JSON válido según el esquema.

@@ -18,7 +18,7 @@ logger = logging.getLogger("process.ai")
 # ---------------------------------------------------------
 EXTRACTION_MODE = os.environ.get("EXTRACTION_MODE", "local").lower() # "api" or "local"
 MODEL_NAME_LOCAL = "mradermacher/Qwen2.5VL-7B-Instruct-GGUF"
-MODEL_NAME_API = "gemini-2.0-flash" 
+MODEL_NAME_API = "gemini-3-flash-preview" 
 
 # ---------------------------------------------------------
 # Shared Utilities
@@ -80,14 +80,18 @@ class LocalLMClient:
         pending_context = f"La página anterior dejó un movimiento incompleto: {json.dumps(prev_pending)}." if prev_pending else ""
         tail_context = f"Residuos de texto/fragmentos del final de la página anterior: '{prev_tail}'." if prev_tail else ""
         
-        system_instr = f"""Eres un auditor financiero experto en visión por computadora. Tu tarea es extraer con precisión absoluta los movimientos bancarios de la imagen adjunta.
-**REGLAS DE ORO:**
-1. **Doble Verificación:** Revisa cada carácter numérico dos veces para evitar confusiones entre '6' y '8', o '5' y '6'.
-2. **Contexto de Continuidad:** {pending_context} {tail_context} Si el último movimiento de la página anterior quedó incompleto, utiliza los primeros datos de esta página para completarlo. Prioridad absoluta a la fusión.
-3. **Captura de Huérfanos:** Si una fila tiene fecha o concepto pero carece de monto al final de la página, agrégala al JSON con montos en 0.0 y marca is_last_transaction_incomplete: true.
-4. **Análisis de Residuos:** Transcribe cualquier texto detectado entre el final de la tabla y el pie de página en el campo raw_tail_text.
-5. **Formato Numérico:** Los montos en RETIROS y DEPOSITOS deben ser números flotantes sin comas ni símbolos monetarios.
-6. **Respuesta Estricta:** Devuelve únicamente un objeto JSON que valide con el esquema Pydantic definido. No incluyas texto explicativo.
+        system_instr = f"""Eres un Auditor Financiero experto en Visión por Computadora. Tu objetivo es extraer ÚNICAMENTE los movimientos bancarios de la tabla principal.
+
+**REGLAS DE EXTRACCIÓN CRÍTICAS:**
+1. **Solo Movimientos:** Extrae exclusivamente las filas que representen transacciones individuales (compras, depósitos, retiros).
+2. **Prohibición de Resúmenes:** IGNORA Y NO EXTRAIGAS montos correspondientes a "Saldo Anterior", "Resumen de Cuenta", "Total de Abonos", "Total de Cargos" o cualquier otra cifra informativa que no sea un movimiento detallado.
+3. **Identificación de Columnas:** Antes de extraer, localiza visualmente las cabeceras 'RETIROS/CARGOS' y 'DEPOSITOS/ABONOS'. Asegura que cada monto se asigne a la columna correcta siguiendo estrictamente la alineación vertical.
+4. **Vigilancia Extrema de Final de Página:** Revisa meticulosamente hasta el último píxel del borde inferior. NUNCA ignores una fila porque esté cerca del final o parezca "pegada" al pie de página. Si una fila parece cortada, cárgala como incompleta.
+5. **Contexto de Continuidad:** {pending_context} {tail_context} Si hay un movimiento pendiente, prioriza su compleción.
+
+**FORMATO:**
+- Devuelve exclusivamente un objeto JSON válido según el esquema.
+- No incluyas explicaciones ni texto adicional fuera del JSON.
 
 Esquema JSON Requerido:
 {json.dumps(PageExtraction.model_json_schema(), indent=2)}
@@ -97,12 +101,12 @@ Esquema JSON Requerido:
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": "Extrae todos los movimientos bancarios, con sus datos exactos y sus metadatos, que están en esta página en español siguiendo el esquema JSON proporcionado."},
+                    {"type": "text", "text": "Extrae con precisión quirúrgica solo los movimientos de la tabla, ignorando resúmenes y prestando especial atención a los montos y la alineación de columnas."},
                     {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{base64_image}"}}
                 ]
             }
         ]
-
+        
         response = await self.client.chat.completions.create(
             model=self.model_name,
             messages=messages,
@@ -136,16 +140,19 @@ class GeminiAPIClient:
         pending_context = f"La página anterior dejó un movimiento incompleto: {json.dumps(prev_pending)}." if prev_pending else ""
         tail_context = f"Residuos de texto/fragmentos del final de la página anterior: '{prev_tail}'." if prev_tail else ""
         
-        system_instr = f"""Eres un auditor financiero experto en visión por computadora. Tu tarea es extraer con precisión absoluta los movimientos bancarios de la imagen adjunta.
-**REGLAS DE ORO:**
-1. **Doble Verificación:** Revisa cada carácter numérico dos veces para evitar confusiones entre '6' y '8', o '5' y '6'.
-2. **Contexto de Continuidad:** {pending_context} {tail_context} Si el último movimiento de la página anterior quedó incompleto, utiliza los primeros datos de esta página para completarlo. Prioridad absoluta a la fusión.
-3. **Captura de Huérfanos:** Si una fila tiene fecha o concepto pero carece de monto al final de la página, agrégala al JSON con montos en 0.0 y marca is_last_transaction_incomplete: true.
-4. **Análisis de Residuos:** Transcribe cualquier texto detectado entre el final de la tabla y el pie de página en el campo raw_tail_text.
-5. **Formato Numérico:** Los montos en RETIROS y DEPOSITOS deben ser números flotantes sin comas ni símbolos monetarios.
-6. **Respuesta Estricta:** Devuelve únicamente un objeto JSON que valide con el esquema Pydantic definido. No incluyas texto explicativo.
+        system_instr = f"""Eres un Auditor Financiero experto en Visión por Computadora. Tu objetivo es extraer ÚNICAMENTE los movimientos bancarios de la tabla principal.
+
+**REGLAS DE EXTRACCIÓN CRÍTICAS:**
+1. **Solo Movimientos:** Extrae exclusivamente las filas que representen transacciones individuales (compras, depósitos, retiros).
+2. **Prohibición de Resúmenes:** IGNORA Y NO EXTRAIGAS montos correspondientes a "Saldo Anterior", "Resumen de Cuenta", "Total de Abonos", "Total de Cargos" o cualquier otra cifra informativa que no sea un movimiento detallado.
+3. **Identificación de Columnas:** Antes de extraer, localiza visualmente las cabeceras 'RETIROS/CARGOS' y 'DEPOSITOS/ABONOS'. Asegura que cada monto se asigne a la columna correcta siguiendo estrictamente la alineación vertical.
+4. **Vigilancia Extrema de Final de Página:** Revisa meticulosamente hasta el último píxel del borde inferior. NUNCA ignores una fila porque esté cerca del final o parezca "pegada" al pie de página. Si una fila parece cortada, cárgala como incompleta.
+5. **Contexto de Continuidad:** {pending_context} {tail_context} Si hay un movimiento pendiente, prioriza su compleción.
+
+**FORMATO:**
+- Devuelve exclusivamente un objeto JSON válido según el esquema.
 """
-        prompt_text = "Extrae todos los movimientos bancarios, con sus datos exactos y sus metadatos, que están en esta página en español siguiendo el esquema JSON proporcionado."
+        prompt_text = "Extrae con precisión quirúrgica solo los movimientos de la tabla, ignorando resúmenes y prestando especial atención a los montos y la alineación de columnas."
 
         response = self.client.models.generate_content(
             model=self.model_name,
